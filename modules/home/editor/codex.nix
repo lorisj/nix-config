@@ -1,3 +1,4 @@
+{ inputs, ... }:
 {
   flake.homeModules.editor.codex =
     {
@@ -7,6 +8,9 @@
       ...
     }:
     let
+      # Official release binaries avoid compiling Codex and its vendored V8 sources.
+      # Update independently with `nix flake update codex-cli`.
+      codex = inputs.codex-cli.packages.${pkgs.stdenv.hostPlatform.system}.default;
       codexConfigFile = ''
         [tui]
         vim_mode_default = true
@@ -20,13 +24,13 @@
       ];
       codexWithPlaywright = pkgs.symlinkJoin {
         name = "codex-with-playwright";
-        paths = [ pkgs.codex ];
+        paths = [ codex ];
         nativeBuildInputs = [ pkgs.makeWrapper ];
         postBuild = ''
           wrapProgram "$out/bin/codex" \
             --add-flags ${lib.escapeShellArg (lib.escapeShellArgs playwrightArgs)}
         '';
-        meta = pkgs.codex.meta;
+        meta = codex.meta;
       };
     in
     {

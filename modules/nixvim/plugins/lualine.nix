@@ -9,21 +9,11 @@
       sections = {
         lualine_a = empty;
         lualine_b = empty;
-        lualine_c =
-          if config.loris.nixvim.glass.enable then
-            [
-              {
-                __unkeyed-1.__raw = ''function() return require("loris.glass").statusline() end'';
-                padding = 0;
-                separator = "";
-              }
-            ]
-          else
-            [
-              "mode"
-              "filename"
-              "branch"
-            ];
+        lualine_c = [
+          "mode"
+          "filename"
+          "branch"
+        ];
         lualine_x = empty;
         lualine_y = empty;
         lualine_z = empty;
@@ -32,7 +22,9 @@
     {
       config = {
         plugins.lualine = {
-          enable = true;
+          # Glass uses blank local statuslines as bottom padding and renders
+          # its shared dock below them. Keep lualine for the non-glass fallback.
+          enable = !config.editor.nixvim.glass.enable;
           settings = {
             options = {
               globalstatus = true;

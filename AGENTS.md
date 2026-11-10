@@ -1,5 +1,12 @@
 # nix-config — agent instructions
 
+## Configuration and plugin naming
+
+Use feature-based names for Nix option namespaces, Lua modules, globals,
+callbacks, Neovim namespaces, autocommand groups, and local plugins. Do not
+include personal names in these identifiers or their directory names. Custom
+editor options belong under `editor.nixvim`.
+
 ## Flake-parts modules
 
 Everything in this repository that defines configuration should be a flake-parts

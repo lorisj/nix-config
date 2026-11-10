@@ -5,8 +5,10 @@ local motion, gpu = true, false
 local last_event, event_pending
 local git = { root = nil, head = "", pending = false, updated = 0 }
 local owned = {}
-local layer = require("loris.glass_layer")
+local layer = require("glass.layer")
+local dock = require("glass.dock")
 local glass_panes = false
+local gutter_prefix = "%#GlassClear#  %*"
 
 local defaults = {
   editor = "#20242c", sidebar = "#232630", terminal = "#22272e", bar = "#1b1c25",
@@ -52,6 +54,8 @@ local function highlights()
     hl("Glass" .. name .. "CursorLine", glass_panes and { underline = false } or { bg = mix(bg, colors.base0E, .06) })
   end
   if glass_panes then
+    -- Notification popups need their own solid surface after Normal is cleared.
+    hl("NotifyBackground", { fg = colors.base05, bg = colors.base00 })
     -- NONE alone in a window mapping still inherits Normal's background. Clear
     -- it at the source so the wallpaper shows through the gutters and dock.
     for _, name in ipairs({ "Normal", "NormalNC" }) do
@@ -110,21 +114,38 @@ local function filename(buf)
   return name == "" and "scratch" or vim.fn.fnamemodify(name, ":t")
 end
 
-local function header(win)
-  local buf = api.nvim_win_get_buf(win)
-  local title = vim.fn.strcharpart(filename(buf), 0, math.max(1, api.nvim_win_get_width(win) - 8))
-  local changed = vim.bo[buf].modified and " ●" or ""
-  return "%#GlassClear# %#Glass" .. surface(win) .. "Header# " .. escaped(title .. changed) .. " %=%#GlassClear# "
-end
-
 local function decorate(win)
   if not ordinary(win) then return end
   local kind = surface(win)
   local state = owned[win]
   if not state then
     state = { winhighlight = vim.wo[win].winhighlight, winbar = vim.wo[win].winbar }
+    state.gutter = {}
+    for _, name in ipairs({ "statuscolumn", "signcolumn", "number", "relativenumber", "foldcolumn" }) do
+      state.gutter[name] = vim.wo[win][name]
+    end
+    -- A new split inherits its parent's window options, including our inset.
+    if state.gutter.statuscolumn:sub(1, #gutter_prefix) == gutter_prefix then
+      state.gutter.statuscolumn = state.gutter.statuscolumn:sub(#gutter_prefix + 1)
+    end
     owned[win] = state
   end
+  if kind == "Editor" then
+    if state.kind and state.kind ~= kind then
+      for name, value in pairs(state.gutter) do vim.wo[win][name] = value end
+    end
+    local column = state.gutter.statuscolumn
+    if column == "" then column = "%s%C%l " end
+    column = gutter_prefix .. column
+    if vim.wo[win].statuscolumn ~= column then vim.wo[win].statuscolumn = column end
+  else
+    -- A real gutter reserves cells for terminal apps as well as the file tree.
+    -- Signcolumn gives a fixed two-cell width without showing line numbers.
+    vim.wo[win].number, vim.wo[win].relativenumber = false, false
+    vim.wo[win].foldcolumn, vim.wo[win].signcolumn = "0", "yes:1"
+    if vim.wo[win].statuscolumn ~= "  " then vim.wo[win].statuscolumn = "  " end
+  end
+  state.kind = kind
   local mapping = {
     Normal = "Glass" .. kind, NormalNC = "Glass" .. kind,
     EndOfBuffer = "Glass" .. kind, SignColumn = "Glass" .. kind,
@@ -140,9 +161,14 @@ local function decorate(win)
   local entries = {}
   for from, to in pairs(mapping) do table.insert(entries, from .. ":" .. to) end
   table.sort(entries)
-  local mapped, bar = table.concat(entries, ","), header(win)
+  -- Buffer tabs already provide titles and close buttons. A blank winbar keeps
+  -- the first content row below the rounded corners without repeating a title.
+  local mapped, bar = table.concat(entries, ","), "%#GlassClear# "
   if vim.wo[win].winhighlight ~= mapped then vim.wo[win].winhighlight = mapped end
   if vim.wo[win].winbar ~= bar then vim.wo[win].winbar = bar end
+  -- This row is outside the buffer viewport, so even a full terminal cannot
+  -- write into the bottom padding. The shared dock is rendered below it.
+  if vim.wo[win].statusline ~= bar then vim.wo[win].statusline = bar end
 end
 
 local function refresh_windows()
@@ -177,6 +203,7 @@ local function update_git()
       git.pending, git.updated = false, vim.uv.now()
       if git.root == root then git.head = result.code == 0 and vim.trim(result.stdout or "") or "" end
       pcall(vim.cmd, "redrawstatus")
+      dock.refresh()
     end)
   end)
 end
@@ -202,9 +229,9 @@ local function mode_name()
   return "normal"
 end
 
-function M.statusline()
+function M.statusline(target_win)
   if not material then return "" end
-  local win = tonumber(vim.g.statusline_winid) or api.nvim_get_current_win()
+  local win = target_win or tonumber(vim.g.statusline_winid) or api.nvim_get_current_win()
   if not api.nvim_win_is_valid(win) then win = api.nvim_get_current_win() end
   local buf = api.nvim_win_get_buf(win)
   local total_width = math.max(1, vim.o.columns)
@@ -256,6 +283,7 @@ end
 function M.refresh()
   refresh_windows()
   layer.refresh()
+  dock.refresh()
   pcall(vim.cmd, "redrawstatus")
 end
 
@@ -264,12 +292,13 @@ function M.setup(opts)
   glass_panes = layer.setup(material.python)
   gpu = vim.env.NIXVIM_COLOR_WASH == "1" and vim.env.KITTY_WINDOW_ID ~= nil and vim.env.TMUX == nil
   highlights()
-  local group = api.nvim_create_augroup("LorisGlass", { clear = true })
+  dock.setup(M.statusline)
+  local group = api.nvim_create_augroup("Glass", { clear = true })
   local queued = false
   local function schedule_refresh()
     if queued then return end
     queued = true
-    vim.schedule(function() queued = false; refresh_windows(); layer.refresh(); update_git() end)
+    vim.schedule(function() queued = false; refresh_windows(); layer.refresh(); update_git(); dock.refresh() end)
   end
   api.nvim_create_autocmd({ "VimEnter", "UIEnter", "WinEnter", "BufWinEnter", "BufFilePost", "BufModifiedSet",
     "TermOpen", "FileType", "WinResized", "TabEnter", "DirChanged" }, { group = group, callback = schedule_refresh })

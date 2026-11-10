@@ -17,22 +17,23 @@ in
       ...
     }:
     {
-      options.loris.nixvim.glass.enable =
+      options.editor.nixvim.glass.enable =
         lib.mkEnableOption "Glass Islands and the Color Wash statusline"
         // {
           default = true;
         };
-      config = lib.mkIf config.loris.nixvim.glass.enable {
+      config = lib.mkIf config.editor.nixvim.glass.enable {
         extraPlugins = [
           (pkgs.vimUtils.buildVimPlugin {
-            pname = "loris-glass";
+            pname = "glass";
             version = "1.0";
             src = ./glass;
           })
         ];
         opts = {
           termguicolors = true;
-          laststatus = 3;
+          laststatus = 2;
+          cmdheight = 1;
           winborder = "rounded";
           # Keep ordinary splits and their navigation/resizing behavior.
           fillchars = lib.mkForce {
@@ -47,7 +48,7 @@ in
           };
         };
         extraConfigLua = ''
-          require("loris.glass").setup(vim.json.decode([==[${
+          require("glass").setup(vim.json.decode([==[${
             builtins.toJSON (material // { python = lib.getExe pkgs.python3; })
           }]==]))
         '';

@@ -29,6 +29,7 @@ class PaneMaterials(unittest.TestCase):
         self.assertEqual(alpha(395, 80), 0, "Split gutter must expose wallpaper")
         self.assertEqual(alpha(80, 470), 0, "Statusline must be outside pane material")
         self.assertGreater(alpha(80, 22), alpha(80, 40), "Top rim should define the edge")
+        self.assertGreater(alpha(389, 80), 60, "Material must cover the last text cell instead of cutting into it")
 
     def test_popup_hole(self):
         self.layout["holes"] = [{"col": 4, "row": 4, "width": 20, "height": 8}]

@@ -20,7 +20,7 @@
       };
 
       extraConfigLua = ''
-        local expression = 'v:lua.loris_fold_tree.expr()'
+        local expression = 'v:lua.fold_tree.expr()'
         local cache, attached, pending = {}, {}, {}
         local tracked, selections, fold_restore = {}, {}, {}
         local body_query
@@ -535,7 +535,7 @@
         -- tree.nodes is in preorder. Nodes have parent/children, sibling index,
         -- range, kind and metadata.
         -- Node identities/IDs last for one cached tree; query again after edits.
-        _G.loris_fold_tree = {
+        _G.fold_tree = {
           state = selection_state,
           get = fold_tree,
           current = current_fold,
@@ -555,7 +555,7 @@
           toggle = toggle,
         }
         vim.opt.foldexpr = expression
-        local augroup = vim.api.nvim_create_augroup('LorisStatementFolds', { clear = true })
+        local augroup = vim.api.nvim_create_augroup('StatementFolds', { clear = true })
         vim.api.nvim_create_autocmd({'TextChanged', 'TextChangedI', 'FileType'}, {
           group = augroup, callback = function(args) refresh_later(args.buf) end,
         })
@@ -613,7 +613,7 @@
         {
           mode = "n";
           key = "<leader>h";
-          action = "<cmd>lua loris_fold_tree.jump_skip(-1)<cr>";
+          action = "<cmd>lua fold_tree.jump_skip(-1)<cr>";
           options = {
             desc = "Previous sibling or parent";
             silent = true;
@@ -622,7 +622,7 @@
         {
           mode = "n";
           key = "<leader>j";
-          action = "<cmd>lua loris_fold_tree.jump_node(1)<cr>";
+          action = "<cmd>lua fold_tree.jump_node(1)<cr>";
           options = {
             desc = "Next node (depth-first)";
             silent = true;
@@ -631,7 +631,7 @@
         {
           mode = "n";
           key = "<leader>k";
-          action = "<cmd>lua loris_fold_tree.jump_node(-1)<cr>";
+          action = "<cmd>lua fold_tree.jump_node(-1)<cr>";
           options = {
             desc = "Previous node (depth-first)";
             silent = true;
@@ -640,7 +640,7 @@
         {
           mode = "n";
           key = "<leader>l";
-          action = "<cmd>lua loris_fold_tree.jump_skip(1)<cr>";
+          action = "<cmd>lua fold_tree.jump_skip(1)<cr>";
           options = {
             desc = "Next node after subtree";
             silent = true;
@@ -649,7 +649,7 @@
         {
           mode = "n";
           key = "<leader>z";
-          action = "<cmd>lua loris_fold_tree.toggle()<cr>";
+          action = "<cmd>lua fold_tree.toggle()<cr>";
           options = {
             desc = "Toggle fold";
             silent = true;

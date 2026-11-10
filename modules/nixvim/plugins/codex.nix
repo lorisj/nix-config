@@ -9,7 +9,7 @@
       ...
     }:
     let
-      navigationPrefix = config.loris.nixvim.navigationPrefix;
+      navigationPrefix = config.editor.nixvim.navigationPrefix;
       codex-nvim = pkgs.vimUtils.buildVimPlugin {
         name = "codex.nvim";
         src = pkgs.fetchFromGitHub {

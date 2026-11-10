@@ -2,7 +2,8 @@
 vim.opt.runtimepath:prepend(vim.fn.getcwd() .. "/modules/nixvim/glass")
 vim.env.NIXVIM_COLOR_WASH = nil
 vim.env.NIXVIM_GLASS = nil
-local glass = require("loris.glass")
+vim.o.showtabline = 2
+local glass = require("glass")
 glass.setup()
 local api = vim.api
 
@@ -35,12 +36,28 @@ assert(vim.wo[editor].winhighlight:find("Normal:GlassEditor", 1, true), "Editor 
 assert(vim.wo[sidebar].winhighlight:find("Normal:GlassSidebar", 1, true), "Sidebar material")
 assert(api.nvim_win_get_config(editor).relative == "", "Editor must remain a normal split")
 assert(api.nvim_win_get_config(sidebar).relative == "", "Sidebar must remain a normal split")
-local layer = require("loris.glass_layer")
+assert(vim.wo[sidebar].statuscolumn == "  " and vim.wo[sidebar].signcolumn == "yes:1", "File tree needs a reserved left gutter")
+for _, win in ipairs({ editor, sidebar }) do
+  assert(api.nvim_eval_statusline(vim.wo[win].winbar, { winid = win }).str:match("^%s*$"), "Pane inset must not repeat the buffer title")
+  assert(vim.fn.getwininfo(win)[1].status_height == 1, "Reserve a bottom row outside the editable viewport")
+  assert(api.nvim_eval_statusline(vim.wo[win].statusline, { winid = win }).str:match("^%s*$"), "Bottom padding must be blank")
+end
+local gutter = vim.wo[editor].statuscolumn
+api.nvim_set_current_win(editor)
+vim.cmd("split")
+glass.refresh()
+assert(vim.wo.statuscolumn == gutter, "New splits must not double inherited padding")
+vim.cmd("close")
+api.nvim_set_current_win(sidebar)
+local layer = require("glass.layer")
 local layout = layer.layout()
 assert(#layout.panes == 2 and #layout.holes == 0, "Track the actual split tree")
 for _, pane in ipairs(layout.panes) do
-  assert(pane.row + pane.height <= vim.o.lines - 1, "Pane material must not cover the global statusline")
+  assert(pane.row + pane.height <= vim.o.lines - vim.o.cmdheight, "Pane material must not cover the shared dock")
 end
+local editor_pos = api.nvim_win_get_position(editor)
+local editor_pane = vim.iter(layout.panes):find(function(p) return p.row == editor_pos[1] and p.col == editor_pos[2] end)
+assert(editor_pane.height == api.nvim_win_get_height(editor) + 1, "The blank bottom row belongs inside the pane material")
 vim.cmd("vertical resize 25")
 assert(not vim.deep_equal(layer.layout(), layout), "Material geometry must follow a resized split")
 vim.cmd("split")
@@ -76,5 +93,6 @@ glass.setup()
 assert(glass.statusline():find("GlassWash", 1, true), "Multiplexers use the safe static fallback")
 
 vim.wait(30)
+assert(vim.o.showtabline == 2, "Preserve the buffer tabs and close buttons")
 print("Glass statusline: width, escaping, context, split behavior, diagnostics, and fallbacks passed")
 vim.cmd("qa!")

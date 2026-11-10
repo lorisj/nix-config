@@ -22,8 +22,11 @@ function M.layout()
     local cfg, pos = api.nvim_win_get_config(win), api.nvim_win_get_position(win)
     local rect = { row = pos[1], col = pos[2], width = api.nvim_win_get_width(win), height = api.nvim_win_get_height(win) }
     if cfg.relative == "" then
+      -- Include the native blank statusline in the material, but never in the
+      -- text viewport. It forms the bottom inset, matching the blank winbar.
+      rect.height = rect.height + vim.fn.getwininfo(win)[1].status_height
       panes[#panes + 1] = rect
-    elseif not cfg.external then
+    elseif not cfg.external and not vim.w[win].glass_dock then
       -- Let popups keep their own backgrounds rather than tinting them.
       if cfg.border and #cfg.border > 0 then
         rect.width, rect.height = rect.width + 2, rect.height + 2
@@ -82,7 +85,7 @@ function M.setup(executable)
   script = api.nvim_get_runtime_file("render-panes.py", false)[1]
   if not script or vim.fn.executable(python) == 0 then enabled = false; return false end
   suspended, stopped = false, false
-  local group = api.nvim_create_augroup("LorisGlassLayer", { clear = true })
+  local group = api.nvim_create_augroup("GlassLayer", { clear = true })
   local queued = false
   local function schedule()
     if queued then return end
@@ -101,7 +104,7 @@ function M.setup(executable)
   end })
   -- Neovim/Kitty clear graphics on a full-screen erase (e.g. Ctrl-L). Re-place
   -- the cached image after that key, without changing its existing mapping.
-  local key_ns = api.nvim_create_namespace("LorisGlassRedraw")
+  local key_ns = api.nvim_create_namespace("GlassRedraw")
   vim.on_key(function(key)
     if key == "\12" then vim.defer_fn(function() M.refresh(true) end, 50) end
   end, key_ns)

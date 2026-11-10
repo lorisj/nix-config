@@ -37,9 +37,12 @@ def raster(layout, cell=(10, 20)):
         raise ValueError("Unsupported terminal dimensions")
     canvas = bytearray(width * height * 4)
     for pane in layout["panes"]:
-        # An inset exposes the wallpaper at every pane edge and split gutter.
-        left = max(0, pane["col"] * cw + max(2, cw // 3))
-        right = min(width, (pane["col"] + pane["width"]) * cw - max(2, cw // 3))
+        # The rim belongs outside the text viewport. Insetting it caused the
+        # first/last glyphs (and terminal cell backgrounds) to cross the edge.
+        # Use part of the existing split separator, leaving an open gutter.
+        outset = max(1, cw // 4)
+        left = max(0, pane["col"] * cw - outset)
+        right = min(width, (pane["col"] + pane["width"]) * cw + outset)
         top = max(0, pane["row"] * ch + 2)
         bottom = min(height, (pane["row"] + pane["height"]) * ch - 5)
         if right <= left or bottom <= top:

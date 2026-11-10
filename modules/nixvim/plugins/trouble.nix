@@ -3,7 +3,7 @@
   flake.nixvimModules.plugins.trouble =
     { config, ... }:
     let
-      navigationPrefix = config.loris.nixvim.navigationPrefix;
+      navigationPrefix = config.editor.nixvim.navigationPrefix;
     in
     {
       config = {

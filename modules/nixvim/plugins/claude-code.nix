@@ -9,7 +9,7 @@
       ...
     }:
     let
-      navigationPrefix = config.loris.nixvim.navigationPrefix;
+      navigationPrefix = config.editor.nixvim.navigationPrefix;
     in
     {
       config = lib.mkIf (aiAssistant == "claude-code") {

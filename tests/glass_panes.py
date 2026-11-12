@@ -24,12 +24,29 @@ class PaneMaterials(unittest.TestCase):
     def test_round_corners_transparency_and_open_gutters(self):
         width, _, rgba = panes.raster(self.layout)
         alpha = lambda x, y: rgba[(y * width + x) * 4 + 3]
-        self.assertEqual(alpha(4, 23), 0, "Rounded corner must expose wallpaper")
-        self.assertTrue(60 < alpha(80, 80) < 90, "Material must be about 30% opaque")
-        self.assertEqual(alpha(395, 80), 0, "Split gutter must expose wallpaper")
+        self.assertEqual(alpha(4, 23), 0, "Rounded corner must expose Kitty's background")
+        self.assertTrue(70 < alpha(80, 80) < 100, "Material must stay mostly transparent")
+        self.assertEqual(alpha(395, 80), 0, "Split gutter must expose Kitty's background")
         self.assertEqual(alpha(80, 470), 0, "Statusline must be outside pane material")
         self.assertGreater(alpha(80, 22), alpha(80, 40), "Top rim should define the edge")
-        self.assertGreater(alpha(389, 80), 60, "Material must cover the last text cell instead of cutting into it")
+        self.assertGreater(alpha(389, 80), 70, "Material must cover the last text cell instead of cutting into it")
+
+    def test_plain_tint_stays_uniform_and_keeps_the_background_visible(self):
+        width, _, rgba = panes.raster(self.layout)
+        self.assertEqual(rgba, panes.raster(self.layout)[2], "Redrawing must not change the tint")
+        pixels = [tuple(rgba[(y * width + x) * 4:(y * width + x) * 4 + 4])
+                  for y in range(50, 350, 50) for x in range(50, 150)]
+        self.assertEqual(len(set(pixels)), 1, "The pane interior must be a plain tint without grain or gradients")
+        self.assertTrue(all(.25 < p[3] / 255 < .40 for p in pixels),
+                        "Most of the blurred background must show through the static surface")
+        changed = dict(self.layout, panes=[self.layout["panes"][0],
+                       {"col": 45, "row": 1, "width": 35, "height": 22}])
+        _, _, resized = panes.raster(changed)
+        for y in range(40, 440):
+            start = (y * width + 40) * 4
+            end = (y * width + 350) * 4
+            self.assertEqual(rgba[start:end], resized[start:end],
+                             "Resizing another pane must not change this pane's tint")
 
     def test_popup_hole(self):
         self.layout["holes"] = [{"col": 4, "row": 4, "width": 20, "height": 8}]

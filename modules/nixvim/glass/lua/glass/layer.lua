@@ -1,9 +1,11 @@
--- Kitty graphics sits behind text, so the split tree stays entirely native.
+-- A translucent tint sits below text. Kitty's companion watcher blurs the
+-- original wallpaper inside these same panes, before any text is rendered.
+-- The split tree stays entirely native.
 -- nvim_ui_send serializes the escape codes with the TUI's own output.
 local M = {}
 local api = vim.api
 local enabled, suspended, stopped = false, false, false
-local python, script, pending, wanted, rendered, process, cached
+local python, script, pending, wanted, rendered, process, cached, published
 local image_id = 1800000000 + vim.fn.getpid() % 100000000
 local esc = string.char(27)
 
@@ -13,6 +15,8 @@ end
 
 local function clear()
   send(esc .. "_Ga=d,d=I,i=" .. image_id .. ",q=2;" .. esc .. "\\")
+  if published then send(esc .. "]1337;SetUserVar=glass_panes\7") end
+  published = nil
   rendered, cached = nil, nil
 end
 
@@ -64,6 +68,10 @@ function M.refresh(force)
   if not enabled or suspended or stopped then return end
   if not vim.iter(api.nvim_list_uis()):any(function(ui) return ui.stdout_tty end) then return end
   wanted = vim.json.encode(M.layout())
+  if vim.env.NIXVIM_PANE_BLUR == "1" and (force or wanted ~= published) then
+    send(esc .. "]1337;SetUserVar=glass_panes=" .. vim.base64.encode(wanted) .. "\7")
+    published = wanted
+  end
   if force and wanted == rendered and cached then send(cached); return end
   draw()
 end
@@ -71,7 +79,7 @@ end
 local function pin()
   if not enabled or suspended or stopped or not rendered then return end
   -- Terminal scrolling can move image placements. Re-anchor the existing
-  -- texture; this does not regenerate or upload an image on every scroll.
+  -- surface; this does not regenerate or upload an image on every scroll.
   send(esc .. "7" .. esc .. "[1;1H" .. esc .. "_Ga=d,d=i,i=" .. image_id .. ",q=2;" .. esc .. "\\"
     .. esc .. "_Ga=p,i=" .. image_id .. ",c=" .. vim.o.columns .. ",r=" .. vim.o.lines
     .. ",z=-1,C=1,q=2;" .. esc .. "\\" .. esc .. "8")

@@ -1,8 +1,7 @@
 local M = {}
 local api = vim.api
 local material, colors
-local motion, gpu = true, false
-local last_event, event_pending
+local gpu = false
 local git = { root = nil, head = "", pending = false, updated = 0 }
 local owned = {}
 local layer = require("glass.layer")
@@ -42,8 +41,8 @@ end
 
 local function highlights()
   colors = palette()
-  local roles = { Text = colors.base07, Mode = colors.base0E, Git = colors.base0B,
-    Info = colors.base0C, Muted = colors.base05, Warn = colors.base0A, Error = colors.base08 }
+  local roles = { Text = colors.base07, Mode = colors.base08, Git = colors.base0B,
+    Info = colors.base0A, Muted = colors.base05, Warn = colors.base0A, Error = colors.base08 }
   hl("GlassClear", { fg = colors.base05, bg = "NONE" })
   hl("GlassSeparator", { fg = colors.base03, bg = "NONE" })
   for name, bg in pairs({ Editor = material.editor, Sidebar = material.sidebar, Terminal = material.terminal }) do
@@ -57,7 +56,7 @@ local function highlights()
     -- Notification popups need their own solid surface after Normal is cleared.
     hl("NotifyBackground", { fg = colors.base05, bg = colors.base00 })
     -- NONE alone in a window mapping still inherits Normal's background. Clear
-    -- it at the source so the wallpaper shows through the gutters and dock.
+    -- it at the source so Kitty's background shows through the gutters and dock.
     for _, name in ipairs({ "Normal", "NormalNC" }) do
       local value = api.nvim_get_hl(0, { name = name, link = false })
       value.bg, value.ctermbg = nil, nil
@@ -81,8 +80,8 @@ local function highlights()
   -- on setup/colorscheme changes, never on cursor movement.
   for i = 0, 63 do
     local x = i / 63
-    local bg = mix(material.bar, colors.base0E, math.exp(-((x - .28) * 3) ^ 2) * .24)
-    bg = mix(bg, colors.base0C, math.exp(-((x - .76) * 3.4) ^ 2) * .24)
+    local bg = mix(material.bar, colors.base08, math.exp(-((x - .28) * 3) ^ 2) * .24)
+    bg = mix(bg, colors.base0A, math.exp(-((x - .76) * 3.4) ^ 2) * .24)
     for role, fg in pairs(roles) do hl("GlassWash" .. i .. role, { fg = fg, bg = bg }) end
     if i == 0 then hl("GlassCapLeft", { fg = gpu and material.bar or bg, bg = "NONE" }) end
     if i == 63 then hl("GlassCapRight", { fg = gpu and material.bar or bg, bg = "NONE" }) end
@@ -174,19 +173,6 @@ end
 local function refresh_windows()
   for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do decorate(win) end
   for win in pairs(owned) do if not api.nvim_win_is_valid(win) then owned[win] = nil end end
-end
-
-local function shader_event(on)
-  if not gpu or not vim.env.KITTY_LISTEN_ON or vim.fn.executable("kitten") == 0 then return end
-  local event = on and "nixvim-wash-on" or "nixvim-wash-off"
-  if last_event == event then return end
-  last_event = event
-  -- No shell, global reload, or changes to another Kitty OS window.
-  local command = { "kitten", "@", "--to", vim.env.KITTY_LISTEN_ON, "action", "--match",
-    "id:" .. vim.env.KITTY_WINDOW_ID, "shader_event", event }
-  event_pending = vim.system(command, { text = true }, function(result)
-    if result.code ~= 0 then last_event = nil end
-  end)
 end
 
 local function update_git()
@@ -303,27 +289,7 @@ function M.setup(opts)
   api.nvim_create_autocmd({ "VimEnter", "UIEnter", "WinEnter", "BufWinEnter", "BufFilePost", "BufModifiedSet",
     "TermOpen", "FileType", "WinResized", "TabEnter", "DirChanged" }, { group = group, callback = schedule_refresh })
   api.nvim_create_autocmd("ColorScheme", { group = group, callback = function() highlights(); schedule_refresh() end })
-  api.nvim_create_autocmd({ "VimEnter", "UIEnter", "FocusGained", "VimResume" }, {
-    group = group, callback = function() shader_event(motion) end,
-  })
-  api.nvim_create_autocmd({ "FocusLost", "VimSuspend", "VimLeavePre" }, {
-    group = group, callback = function(event)
-      shader_event(false)
-      if event.event == "VimLeavePre" and event_pending then pcall(function() event_pending:wait(200) end) end
-    end,
-  })
-  api.nvim_create_user_command("ColorWash", function(args)
-    if args.args == "pause" then motion = false
-    elseif args.args == "resume" then motion = true
-    else
-      vim.notify("Color Wash: " .. (gpu and "Kitty shader" or "static terminal gradient")
-        .. (motion and " · motion enabled" or " · paused"))
-      return
-    end
-    shader_event(motion)
-  end, { nargs = "?", complete = function() return { "pause", "resume" } end, force = true })
   schedule_refresh()
-  shader_event(motion)
 end
 
 return M

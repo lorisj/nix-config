@@ -1,7 +1,9 @@
-"""Rounded translucent split materials; standard library only, no image files.
+"""Dark translucent panes over Kitty's blurred background.
 
 Input is a Neovim grid layout. Output is Kitty graphics protocol with replies
 disabled, behind text, restoring the cursor and replacing only our own image.
+The plain tint and rim are translucent. The companion Kitty watcher
+handles background-only blur. Neither layer captures or blurs rendered text.
 """
 import base64
 import fcntl
@@ -51,11 +53,13 @@ def raster(layout, cell=(10, 20)):
         half_w, half_h = (right - left) / 2, (bottom - top) / 2
         center_x, center_y = (left + right) / 2, (top + bottom) / 2
         edge_width = math.ceil(radius + 2)
+        # A uniform near-black tint darkens the pane while letting the blurred
+        # wallpaper show through. No noise or surface pattern is added.
+        fill = (8, 10, 14, 94)
+        row = bytes(fill) * (right - left)
         for y in range(top, bottom):
-            # About 30% material / 70% wallpaper, matching the browser concept.
-            fill = (34, 40, 49, round(78 - 9 * (y - top) / max(1, bottom - top)))
             start = (y * width + left) * 4
-            canvas[start:start + (right - left) * 4] = bytes(fill) * (right - left)
+            canvas[start:start + (right - left) * 4] = row
             edge_x = range(left, right) if y < top + 2 or y >= bottom - 2 else (
                 list(range(left, min(right, left + edge_width)))
                 + list(range(max(left + edge_width, right - edge_width), right)))
@@ -64,11 +68,11 @@ def raster(layout, cell=(10, 20)):
                 qy = abs(y + .5 - center_y) - half_h + radius
                 distance = math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - radius
                 coverage = min(1, max(0, .5 - distance))
-                rim = min(1, max(0, 1.3 + distance)) * coverage * .14
+                rim = min(1, max(0, 1.3 + distance)) * coverage * .10
                 alpha = fill[3] / 255 * coverage
                 out_alpha = rim + alpha * (1 - rim)
                 rgb = [round((c * alpha * (1 - rim) + b * rim) / out_alpha) if out_alpha else 0
-                       for c, b in zip(fill[:3], (188, 180, 204))]
+                       for c, b in zip(fill[:3], (212, 214, 209))]
                 at = (y * width + x) * 4
                 canvas[at:at + 4] = bytes((*rgb, round(out_alpha * 255)))
     for hole in layout.get("holes", []):

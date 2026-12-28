@@ -106,7 +106,10 @@
                         f"unix:{socket}",
                         "set-background-image",
                         "--no-response",
-                        "--all",
+                        # The pane watcher marks every terminal in an OS window
+                        # while it owns that window's static blurred background.
+                        "--match",
+                        "not var:glass_static_background",
                         "--layout",
                         "tiled",
                         str(frame),

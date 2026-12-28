@@ -89,11 +89,6 @@
             macos_quit_when_last_window_closed = false;
           };
 
-          keybindings = lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-            # A single-instance kitty shares one process, so the default `quit`
-            # action would close every OS window. Close only the focused one.
-            "cmd+q" = "close_os_window";
-          };
         };
       };
     };

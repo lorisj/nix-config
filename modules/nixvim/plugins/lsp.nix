@@ -1,5 +1,4 @@
 { ... }:
-# { lib, ...}:
 {
   flake.nixvimModules.plugins.lsp = { pkgs, ... }: {
     config = {
@@ -64,23 +63,7 @@
           # leanls is handled by lean.nvim plugin, not lspconfig
           nixd = {
             enable = true;
-            settings =
-              let
-                flake2 = ''builtins.getFlake "github:lorisj/private-nixos-config"'';
-              in
-              {
-                nixpkgs = {
-                  expr = "import ${flake2}.inputs.nixpkgs {}";
-                };
-                # formatting = {
-                #   command = [ "${lib.getExe pkgs.nixfmt-rfc-style}" ];
-                # };
-                options = {
-                  # TODO: fix
-                  nixos.expr = "${flake2}.nixosConfigurations.server.options";
-
-                };
-              };
+            settings.nixpkgs.expr = "import ${pkgs.path} { }";
           };
         };
         # https://github.com/Ahwxorg/nixvim-config/blob/master/config/modules/plugins/lsp.nix

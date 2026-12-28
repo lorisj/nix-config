@@ -26,10 +26,16 @@ Shifted `+` is not bound. Resizing follows the parent split's orientation.
 AeroSpace changes sizes by 50 pixels; Neovim defaults to 5 columns or 2 rows,
 configured through `editor.nixvim.windowManagement.resizeColumns/resizeRows`.
 
-Close is defined once as `{ key = "q"; action = "close"; }`. AeroSpace translates
-it to `close`, which closes the focused OS window without quitting every window
-of the application. Neovim translates it to the pane manager's `close()`.
-AeroSpace owns the desktop binding; Kitty has no separate Cmd+q override.
+Close is defined once as `{ key = "q"; action = "close"; }`. Neovim translates
+it to the pane manager's `close()`. AeroSpace owns Cmd+q and runs
+`close-focused-window`. For most apps this calls `aerospace close` on the
+focused OS window.
+
+For Kitty, the helper matches AeroSpace's window ID to Kitty's
+`platform_window_id` over the existing per-process socket and asks Kitty to
+run `close_os_window`. This keeps the window in AeroSpace's layout while
+Kitty asks about running commands. If the two apps disagree about focus,
+the helper leaves the window alone.
 
 Neovim moves real windows, retaining their buffers, views, and plugin window
 IDs. Movement reorders siblings, enters neighboring split groups, leaves a

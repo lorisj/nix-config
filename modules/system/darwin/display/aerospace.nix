@@ -40,12 +40,42 @@
           value = withRefresh "move-node-to-workspace ${builtins.toString w}";
         }) workspaces
       );
+      closeFocusedWindow = pkgs.writeShellApplication {
+        name = "close-focused-window";
+        runtimeInputs = [
+          pkgs.aerospace
+          pkgs.kitty
+          pkgs.jq
+          pkgs.sketchybar
+        ];
+        text = ''
+          read -r window_id pid bundle_id < <(
+            aerospace list-windows --focused --format '%{window-id} %{app-pid} %{app-bundle-id}'
+          )
+
+          if [[ "$bundle_id" == net.kovidgoyal.kitty ]]; then
+            # AeroSpace's close drops the window from its layout before Kitty
+            # can ask for confirmation. Let Kitty initiate the native close so
+            # AeroSpace only updates focus once the window actually disappears.
+            socket="unix:/tmp/kitty-background-$pid"
+            terminal_id="$(kitten @ --to "$socket" ls --match state:focused |
+              jq -er --argjson id "$window_id" '
+                .[] | select(.platform_window_id == $id and .is_focused)
+                | .tabs[].windows[] | select(.is_focused) | .id
+              ')"
+            kitten @ --to "$socket" action --match "id:$terminal_id and state:focused" close_os_window
+          else
+            aerospace close --window-id "$window_id"
+          fi
+          sketchybar --trigger aerospace_workspace_change
+        '';
+      };
       sharedBindings = lib.listToAttrs (
         map (binding: {
           name = "${m}-${lib.optionalString binding.shift "shift-"}${binding.key}";
           value =
             if binding.action == "close" then
-              withRefresh "close"
+              "exec-and-forget ${lib.getExe closeFocusedWindow}"
             else if binding.action == "resize" then
               "resize smart ${if binding.amount > 0 then "+" else "-"}50"
             else if binding.action == "move" then

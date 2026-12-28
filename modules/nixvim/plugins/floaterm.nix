@@ -24,13 +24,13 @@
               "v"
             ];
             key = "${navigationPrefix}t";
-            action = "<cmd>FloatermToggle<cr><cmd>startinsert<cr>";
+            action.__raw = ''function() require("window_management").tool("terminal") end'';
             options.desc = "Toggle terminal";
           }
           {
             mode = "t";
             key = "${navigationPrefix}t";
-            action = "<cmd>FloatermToggle<cr><cmd>startinsert<cr>";
+            action.__raw = ''function() require("window_management").tool("terminal") end'';
             options.desc = "Toggle terminal";
           }
           {
@@ -41,7 +41,7 @@
               "v"
             ];
             key = "${navigationPrefix}T";
-            action = "<cmd>FloatermHide<cr>";
+            action.__raw = ''function() require("window_management").tool("terminal", true) end'';
             options.desc = "Close terminal";
           }
         ];

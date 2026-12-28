@@ -1,33 +1,4 @@
-{ inputs, ... }:
-let
-  toggleLazyGit = inputs.nixvim.lib.nixvim.mkRaw ''
-    function()
-      for _, win in ipairs(vim.api.nvim_list_wins()) do
-        local buf = vim.api.nvim_win_get_buf(win)
-        if vim.bo[buf].filetype == "lazygit" then
-          vim.api.nvim_set_current_win(win)
-          if vim.bo[buf].buftype == "terminal" then
-            vim.cmd("startinsert")
-            vim.api.nvim_feedkeys("q", "t", false)
-          end
-          return
-        end
-      end
-      if vim.fn.mode() == "t" then
-        vim.api.nvim_feedkeys(
-          vim.api.nvim_replace_termcodes("<C-\\><C-n>", true, false, true),
-          "t",
-          false
-        )
-        vim.schedule(function()
-          require("lazygit").lazygit()
-        end)
-      else
-        require("lazygit").lazygit()
-      end
-    end
-  '';
-in
+{ ... }:
 {
   flake.nixvimModules.plugins.lazygit =
     { config, ... }:
@@ -60,7 +31,7 @@ in
               "v"
             ];
             key = "${navigationPrefix}g";
-            action = toggleLazyGit;
+            action.__raw = ''function() require("window_management").tool("git") end'';
             options.desc = "LazyGit toggle";
           }
           {
@@ -71,17 +42,7 @@ in
               "v"
             ];
             key = "${navigationPrefix}G";
-            action.__raw = ''
-              function()
-                for _, win in ipairs(vim.api.nvim_list_wins()) do
-                  local buf = vim.api.nvim_win_get_buf(win)
-                  if vim.bo[buf].filetype == "lazygit" then
-                    vim.api.nvim_win_close(win, true)
-                    return
-                  end
-                end
-              end
-            '';
+            action.__raw = ''function() require("window_management").tool("git", true) end'';
             options.desc = "Close LazyGit";
           }
         ];

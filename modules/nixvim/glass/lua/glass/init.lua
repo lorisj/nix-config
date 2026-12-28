@@ -116,6 +116,7 @@ end
 local function decorate(win)
   if not ordinary(win) then return end
   local kind = surface(win)
+  local workspace = vim.bo[api.nvim_win_get_buf(win)].filetype == "editor-workspace"
   local state = owned[win]
   if not state then
     state = { winhighlight = vim.wo[win].winhighlight, winbar = vim.wo[win].winbar }
@@ -129,8 +130,11 @@ local function decorate(win)
     end
     owned[win] = state
   end
-  if kind == "Editor" then
-    if state.kind and state.kind ~= kind then
+  if workspace then
+    vim.wo[win].number, vim.wo[win].relativenumber = false, false
+    vim.wo[win].foldcolumn, vim.wo[win].signcolumn, vim.wo[win].statuscolumn = "0", "no", ""
+  elseif kind == "Editor" then
+    if state.kind and (state.kind ~= kind or state.workspace) then
       for name, value in pairs(state.gutter) do vim.wo[win][name] = value end
     end
     local column = state.gutter.statuscolumn
@@ -145,6 +149,7 @@ local function decorate(win)
     if vim.wo[win].statuscolumn ~= "  " then vim.wo[win].statuscolumn = "  " end
   end
   state.kind = kind
+  state.workspace = workspace
   local mapping = {
     Normal = "Glass" .. kind, NormalNC = "Glass" .. kind,
     EndOfBuffer = "Glass" .. kind, SignColumn = "Glass" .. kind,
@@ -220,6 +225,7 @@ function M.statusline(target_win)
   local win = target_win or tonumber(vim.g.statusline_winid) or api.nvim_get_current_win()
   if not api.nvim_win_is_valid(win) then win = api.nvim_get_current_win() end
   local buf = api.nvim_win_get_buf(win)
+  if vim.bo[buf].filetype == "editor-workspace" then return "%#GlassClear#" end
   local total_width = math.max(1, vim.o.columns)
   if total_width < 12 then return "%#GlassClear#" .. escaped(truncate(filename(buf), total_width)) end
   local width = math.min(total_width - 4, math.max(58, math.min(100, math.floor(total_width * .56))))

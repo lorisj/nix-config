@@ -1,6 +1,8 @@
 # nix-config
 Modular config for setting up 
 
+[Shared AeroSpace and Neovim window controls](docs/window-management.md)
+
 ### linux (NixOS)
 TODO: write docs
 

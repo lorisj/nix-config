@@ -29,18 +29,7 @@
               "v"
             ];
             key = "${navigationPrefix}d";
-            # if focused close, else focus/open if needed
-            action.__raw = ''
-              function()
-                if vim.bo.filetype == "trouble" then
-                  require("trouble").close()
-                elseif require("trouble").is_open() then
-                  require("trouble").focus()
-                else
-                  vim.cmd("Trouble diagnostics")
-                end
-              end
-            '';
+            action.__raw = ''function() require("window_management").tool("diagnostics") end'';
             options = {
               desc = "toggle trouble diagnostics";
               silent = true;
@@ -54,7 +43,7 @@
               "v"
             ];
             key = "${navigationPrefix}D";
-            action = "<cmd>Trouble close<cr>";
+            action.__raw = ''function() require("window_management").tool("diagnostics", true) end'';
             options = {
               desc = "Close trouble diagnostics";
               silent = true;

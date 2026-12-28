@@ -35,27 +35,7 @@
               "v"
             ];
             key = "${navigationPrefix}a";
-            # if focused close, else focus/open if needed
-            action.__raw = ''
-              function()
-                if vim.bo.filetype == "aerial" then
-                  vim.cmd("AerialClose")
-                else
-                  -- always grab symbols from a real code buffer instead of claude code / etc
-                  if vim.bo.buftype ~= "" then
-                    vim.cmd("wincmd p")
-                  end
-                  vim.cmd("AerialOpen!")
-                  -- ensure focus lands on the aerial window
-                  for _, win in ipairs(vim.api.nvim_list_wins()) do
-                    if vim.api.nvim_buf_get_option(vim.api.nvim_win_get_buf(win), "filetype") == "aerial" then
-                      vim.api.nvim_set_current_win(win)
-                      break
-                    end
-                  end
-                end
-              end
-            '';
+            action.__raw = ''function() require("window_management").tool("symbols") end'';
             options.silent = true;
             options.desc = "Toggle aerial";
           }
@@ -67,7 +47,7 @@
               "v"
             ];
             key = "${navigationPrefix}A";
-            action = "<cmd>AerialClose<cr>";
+            action.__raw = ''function() require("window_management").tool("symbols", true) end'';
             options = {
               desc = "Close aerial";
               silent = true;

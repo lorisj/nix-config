@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ lib, self, ... }:
 {
   flake.darwinModules.display.aerospace =
     { config, pkgs, ... }:
@@ -40,12 +40,20 @@
           value = withRefresh "move-node-to-workspace ${builtins.toString w}";
         }) workspaces
       );
-      refresh-bindings = {
-        "${m}-shift-h" = withRefresh "move left";
-        "${m}-shift-j" = withRefresh "move up";
-        "${m}-shift-k" = withRefresh "move down";
-        "${m}-shift-l" = withRefresh "move right";
-      };
+      sharedBindings = lib.listToAttrs (
+        map (binding: {
+          name = "${m}-${lib.optionalString binding.shift "shift-"}${binding.key}";
+          value =
+            if binding.action == "close" then
+              withRefresh "close"
+            else if binding.action == "resize" then
+              "resize smart ${if binding.amount > 0 then "+" else "-"}50"
+            else if binding.action == "move" then
+              withRefresh "move ${binding.direction}"
+            else
+              "focus ${binding.direction}";
+        }) self.windowManagement.bindings
+      );
       appOnFocusedWorkspaceLauncher = pkgs.writeShellApplication {
         name = "open-app-on-focused-workspace";
         runtimeInputs = [ pkgs.aerospace ];
@@ -160,12 +168,6 @@
 
               # i3-style: focus, move, workspaces — based on AeroSpace default-config.toml
               mode.main.binding = {
-                "${m}-h" = "focus left";
-                "${m}-j" = "focus up";
-                "${m}-k" = "focus down";
-                "${m}-l" = "focus right";
-                "${m}-minus" = "resize smart -50";
-                "${m}-equal" = "resize smart +50";
                 # "${m}-tab" = "workspace-back-and-forth";
 
                 # TODO: move into option
@@ -179,7 +181,7 @@
                 #"${m}-leftSquareBracket" = "workspace --wrap-around prev";
                 #"${m}-rightSquareBracket" = "workspace --wrap-around next";
               }
-              // refresh-bindings
+              // sharedBindings
               // workspace-switch-bindings
               // move-to-workspace-bindings;
             };

@@ -3,6 +3,7 @@ vim.opt.runtimepath:prepend(vim.fn.getcwd() .. "/modules/nixvim/glass")
 vim.env.NIXVIM_COLOR_WASH = nil
 vim.env.NIXVIM_GLASS = nil
 vim.o.showtabline = 2
+vim.o.termguicolors = true
 local glass = require("glass")
 glass.setup()
 local api = vim.api
@@ -77,6 +78,17 @@ local ns = api.nvim_create_namespace("glass-test-diagnostics")
 vim.diagnostic.set(ns, 0, { { lnum = 0, col = 0, message = "example", severity = vim.diagnostic.severity.ERROR } })
 assert(render(180).str:find("1 error", 1, true), "Show diagnostics rather than a fake ready state")
 vim.diagnostic.reset(ns)
+
+local file = api.nvim_get_current_buf()
+local workspace = api.nvim_create_buf(false, true)
+vim.bo[workspace].filetype = "editor-workspace"
+api.nvim_win_set_buf(editor, workspace)
+glass.refresh()
+assert(render(180).str == "", "Blank workspace has no file statusline")
+assert(not vim.wo.number and not vim.wo.relativenumber and vim.wo.statuscolumn == "", "Blank workspace has no gutter")
+api.nvim_win_set_buf(editor, file)
+glass.refresh()
+assert(vim.wo.statuscolumn == gutter, "Returning to a file restores the editor gutter")
 
 vim.env.NIXVIM_COLOR_WASH = "1"
 vim.env.KITTY_WINDOW_ID = "123"
